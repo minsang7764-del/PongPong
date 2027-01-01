@@ -5212,8 +5212,19 @@ const M53={
 }
 setInterval(()=>M53.count(),15000)
 
+function moBatchVersion(series,offset){
+ const start=series/10
+ return '0.'+Math.floor(start/1000)+'.'+(start%1000+offset)
+}
+function moBatchPost(row){
+ const s=-row.id
+ if(s<100000||s%10!==0)return row
+ return {...row,title:moBatchVersion(s,0)+'~'+moBatchVersion(s,4)+' 패치내역'}
+}
 function moGallery(rows,series){
- const base=Math.floor(series/10)+'.'
+ const batch=series>=100000&&series%10===0
+ const base=batch?'0.'+Math.floor(series/10000)+'.':Math.floor(series/10)+'.'
+ if(batch)rows=rows.map(([i,...rest])=>[series/10%1000+Number(i),...rest])
  return '<article class="moGallery"><header>MODAK ONLINE　 /　 UPDATE</header><p>안녕하세요. 모닥 온라인입니다.<br>'+base+rows[0][0]+'~'+base+rows.at(-1)[0]+' 업데이트 내용을 안내드립니다.</p>'+rows.map(([v,h,lines,pics])=>
  '<section><h3><small>'+base+Number(v)+'</small> '+esc(String(h))+'</h3>'+lines.map(l=>'<p>'+esc(String(l))+'</p>').join('')+
  pics.map(([url,caption])=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(url)?'<figure><button type="button" aria-label="사진 확대" onclick="moZoom(this)"><img loading="lazy" src="'+url+'" alt="'+esc(String(caption))+'"></button><figcaption>'+esc(String(caption))+'</figcaption></figure>':'').join('')+'</section>').join('')+'</article>'
@@ -5267,7 +5278,7 @@ const F56={
  if(data?.rows||patches?.rows){
  const current=id||this.rows[this.idx]?.id
  if(data?.rows){this.rev=data.rev;this.ordinary=data.rows}
- if(patches?.rows){this.patchRev=patches.rev;this.patches=patches.rows.filter(r=>Number.isSafeInteger(r.id)&&r.id<0&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb))}
+ if(patches?.rows){this.patchRev=patches.rev;this.patches=patches.rows.filter(r=>Number.isSafeInteger(r.id)&&r.id<0&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb)).map(moBatchPost)}
  this.all=[...(this.ordinary||[]),...(this.patches||[])].sort((a,b)=>Date.parse(b.changed)-Date.parse(a.changed))
  this.choose(this.category,false,current)
  }
