@@ -18,7 +18,14 @@
 .card89 footer{position:static;background:none;padding:12px 0 0;justify-content:flex-end;border:0;margin:0}
 .box89 button,.card89 button{min-height:42px;padding:8px 13px;font-size:14px;border-radius:10px}
 .box89 .del89,.card89 .del89{color:#ffadb8;background:#362433}.card89 .del89{margin-right:auto}.box89 button:disabled{opacity:.42;cursor:not-allowed}
-</style>
+.moGallery{line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+.moGallery header,.moGallery small{color:#ffca68;letter-spacing:1px}
+.moGallery section{border-top:1px solid #42516c;padding:10px 0}
+.moGallery figure{margin:16px 0}.moGallery figure button{display:block;padding:0;border:0;background:transparent;cursor:zoom-in;width:100%}
+.moGallery img{display:block;width:100%;border-radius:8px}.moGallery figcaption{color:#b6c4dd;font-size:14px;margin-top:6px}
+dialog.moZoom{width:96vw;max-width:96vw;max-height:94vh;overflow:auto;padding:6px;background:#080f19}
+dialog.moZoom button{position:sticky;top:0;left:0;display:block;color:#fff;background:#202e41;padding:8px;z-index:1}
+dialog.moZoom img{width:100%;display:block;cursor:zoom-in}dialog.moZoom img.full{width:auto;max-width:none;cursor:zoom-out}</style>
   <style>#buddy61 .dot61.size65{width:84px;height:84px}#buddy61:not(.moving65) img.ready65,#buddy61.moving65 canvas{display:none}@media(max-width:630px){#buddy61 .dot61.size65{width:62px;height:62px}}html #buddy61 .dot61,html #bag61 .dot61{image-rendering:auto}
     * {
       box-sizing: border-box;
@@ -5205,6 +5212,19 @@ const M53={
 }
 setInterval(()=>M53.count(),15000)
 
+function moGallery(rows,series){
+ const base=Math.floor(series/10)+'.'
+ return '<article class="moGallery"><header>MODAK ONLINE　 /　 UPDATE</header><p>안녕하세요. 모닥 온라인입니다.<br>'+base+rows[0][0]+'~'+base+rows.at(-1)[0]+' 업데이트 내용을 안내드립니다.</p>'+rows.map(([v,h,lines,pics])=>
+ '<section><h3><small>'+base+Number(v)+'</small> '+esc(String(h))+'</h3>'+lines.map(l=>'<p>'+esc(String(l))+'</p>').join('')+
+ pics.map(([url,caption])=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(url)?'<figure><button type="button" aria-label="사진 확대" onclick="moZoom(this)"><img loading="lazy" src="'+url+'" alt="'+esc(String(caption))+'"></button><figcaption>'+esc(String(caption))+'</figcaption></figure>':'').join('')+'</section>').join('')+'</article>'
+}
+function moZoom(b){
+ const d=document.createElement('dialog'),i=b.querySelector('img').cloneNode()
+ d.className='moZoom';i.loading='eager'
+ const close=document.createElement('button');close.textContent='닫기 ×';close.onclick=()=>d.close()
+ d.append(close,i);document.body.append(d);d.onclose=()=>d.remove()
+ i.onclick=()=>i.classList.toggle('full');d.showModal()
+}
 const F56={
  all:[],category:'all',labels:{all:'전체',notice:'운영자 공지',patch:'패치내역',event:'진행중인 이벤트'},
  label(r){return this.labels[r.category]||'운영자 공지'},
@@ -5237,12 +5257,18 @@ const F56={
  if(!db||demo)return
  const seq=++this.seq
  try{
- const data=await this.call('list',{rev:id?'':this.rev})
+ const [main,feed]=await Promise.allSettled([
+ this.call('list',{rev:id?'':this.rev}),
+ result(db.rpc('mo_patch_read',{since:this.patchRev||''}))
+ ])
  if(seq!==this.seq)return
- this.fail=false
- if(data.rows){
+ this.fail=main.status==='rejected'
+ const data=main.value, patches=feed.value
+ if(data?.rows||patches?.rows){
  const current=id||this.rows[this.idx]?.id
- this.rev=data.rev;this.all=data.rows
+ if(data?.rows){this.rev=data.rev;this.ordinary=data.rows}
+ if(patches?.rows){this.patchRev=patches.rev;this.patches=patches.rows.filter(r=>Number.isSafeInteger(r.id)&&r.id<0&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb))}
+ this.all=[...(this.ordinary||[]),...(this.patches||[])].sort((a,b)=>Date.parse(b.changed)-Date.parse(a.changed))
  this.choose(this.category,false,current)
  }
  }catch(e){this.fail=true}
@@ -5276,6 +5302,16 @@ const F56={
  },
  async read(id=this.rows[this.idx].id){
  try{
+ if(id<0){
+ const meta=this.patches?.find(item=>item.id===id)
+ if(!meta)return
+ const rows=await result(db.rpc('mo_patch_read',{series_id:-id}))
+ if(!rows?.length)return
+ this.current=null
+ popup(meta.title,moGallery(rows,-id)+'<button class=on onclick="F56.list()">목록</button>')
+ modal.scrollTop=0
+ return
+ }
  const r=await this.call('read',{id})
  if(!r){this.load();return alert('삭제된 글이에요.')}
  this.current=r
