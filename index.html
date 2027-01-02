@@ -5219,7 +5219,7 @@ function moBatchVersion(series,offset){
 function moBatchPost(row){
  const s=-row.id
  if(s<100000||s%10!==0)return row
- return {...row,title:moBatchVersion(s,0)+'~'+moBatchVersion(s,4)+' 패치내역'}
+ return {...row,title:moBatchVersion(s,0)+'~'+moBatchVersion(s,s>=252610?29:4)+' 패치내역'}
 }
 function moGallery(rows,series){
  const batch=series>=100000&&series%10===0
